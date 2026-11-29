@@ -1,7 +1,15 @@
 import React from 'react'
 
 type Props = {
-  type: 'frontpage' | 'page' | 'category' | 'recipes' | 'recipes-list' | 'recipe' | 'inspirations'
+  type:
+    | 'frontpage'
+    | 'page'
+    | 'category'
+    | 'recipes'
+    | 'recipes-list'
+    | 'recipe'
+    | 'inspirations'
+    | 'account'
 }
 
 const SkeletonLoader = ({ type }: Props) => {
@@ -91,6 +99,10 @@ const SkeletonLoader = ({ type }: Props) => {
         <div className="bg-gray-dark mx-auto mt-6 h-64 w-11/12 animate-pulse rounded-xl md:h-96" />
       </div>
     )
+  }
+
+  if (type === 'account') {
+    return <div className="bg-gray-dark mx-auto mt-10 h-lvh w-11/12 animate-pulse rounded-xl"></div>
   }
 
   // recipe
