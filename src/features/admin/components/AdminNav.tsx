@@ -7,6 +7,7 @@ import { useViewer } from '@/features/auth/viewer'
 
 const LINKS = [
   { href: '/admin/recipes', label: 'Recipes' },
+  { href: '/admin/categories', label: 'Categories' },
   { href: '/admin/users', label: 'Users' },
   { href: '/admin/posts', label: 'Comments' },
 ] as const

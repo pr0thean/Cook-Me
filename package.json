@@ -30,6 +30,7 @@
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
+    "@hookform/resolvers": "^7.0.9",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "@supabase/ssr": "^0.12.7",
@@ -45,6 +46,7 @@
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "react-hook-form": "^7.92.0",
     "react-infinite-scroll-hook": "^6.0.1",
     "react-joyride-react19-compat": "^2.9.5-react19-compat",
     "react-use": "^17.6.1",

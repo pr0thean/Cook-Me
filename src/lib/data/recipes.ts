@@ -102,3 +102,44 @@ export async function getRecipeBySlug(slug: string) {
     },
   })
 }
+
+/** Rows of the admin recipes table, newest first, optionally filtered by title */
+export async function getAdminRecipeRows(search?: string) {
+  return prismaClient.recipe.findMany({
+    where: search ? { title: { contains: search, mode: 'insensitive' } } : undefined,
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      imageUrl: true,
+      categories: { select: { name: true }, orderBy: { name: 'asc' } },
+      // Shown in the delete confirmation: these go with the recipe
+      _count: { select: { posts: true, postImages: true } },
+    },
+    orderBy: { createdAt: 'desc' },
+  })
+}
+
+export type AdminRecipeRow = Awaited<ReturnType<typeof getAdminRecipeRows>>[number]
+
+/** Everything the edit form needs */
+export async function getRecipeForEdit(id: number) {
+  return prismaClient.recipe.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      description: true,
+      ingredients: true,
+      instruction: true,
+      difficulty: true,
+      time: true,
+      imageUrl: true,
+      categories: { select: { id: true } },
+      tags: { select: { id: true } },
+    },
+  })
+}
+
+export type RecipeForEdit = NonNullable<Awaited<ReturnType<typeof getRecipeForEdit>>>

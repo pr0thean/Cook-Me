@@ -10,7 +10,8 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 
 ## Rules
 
-- No .env access — never read or edit .env files in Cook-Me by any means (Bash cat/grep/sed included)
+- No .env access — never read or edit .env files by any means (Bash cat/grep/sed included)
+- Never create pull requests and commits. The user handles pushing to remote repository themselves.
 
 ## Code style
 

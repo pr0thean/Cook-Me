@@ -2,9 +2,8 @@
 
 import { Label } from '@/components/atoms/Label'
 import './tiptap.css'
-import { Editor, EditorContent, useEditor, useEditorState } from '@tiptap/react'
+import { Editor, EditorContent, JSONContent, useEditor, useEditorState } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { useEffect, useRef } from 'react'
 
 type MenuButton = {
   label: string
@@ -90,29 +89,22 @@ function MenuBar({ editor }: { editor: Editor }) {
 type Props = {
   name: string
   label?: string
+  /** Initial document; later changes to this prop are ignored */
+  value: JSONContent | null
+  onChange: (value: JSONContent | null) => void
 }
 
-export const TextEditor = ({ name, label }: Props) => {
-  const hiddenInputRef = useRef<HTMLInputElement>(null)
-
+/** Rich text field. Reports `null` when the document is empty. */
+export const TextEditor = ({ name, label, value, onChange }: Props) => {
   const editor = useEditor({
     extensions: [StarterKit],
-    content: '',
+    content: value ?? '',
     // Don't render immediately on the server to avoid SSR issues
     immediatelyRender: false,
     onUpdate: ({ editor }) => {
-      if (hiddenInputRef.current) {
-        hiddenInputRef.current.value = JSON.stringify(editor.getJSON())
-      }
+      onChange(editor.isEmpty ? null : editor.getJSON())
     },
   })
-
-  // Set initial value
-  useEffect(() => {
-    if (editor && hiddenInputRef.current) {
-      hiddenInputRef.current.value = JSON.stringify(editor.getJSON())
-    }
-  }, [editor])
 
   if (!editor) {
     return null
@@ -129,7 +121,6 @@ export const TextEditor = ({ name, label }: Props) => {
           editor={editor}
           className="bg-gray-light m-2 p-1 text-black outline-none"
         />
-        <input type="hidden" name={name} ref={hiddenInputRef} />
       </div>
     </div>
   )

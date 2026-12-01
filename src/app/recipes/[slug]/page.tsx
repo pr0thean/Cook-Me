@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { PageParams } from '@/types/page-params'
 import { Difficulty } from '@/features/recipes/components/difficulty'
 import { Time } from '@/features/recipes/components/time'
@@ -27,7 +28,7 @@ export default async function RecipePage({ params }: { params: PageParams }) {
   const recipe = await getRecipeBySlug(slug)
 
   if (!recipe) {
-    throw new Error('Recipe not found')
+    notFound()
   }
 
   // The public part of the posts section is cached with the page (nothing viewer-specific here)
