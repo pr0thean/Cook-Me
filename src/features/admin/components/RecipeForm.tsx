@@ -4,22 +4,24 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { PlusIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
-import { Controller, useForm } from 'react-hook-form'
+import { Controller, FormProvider, useForm } from 'react-hook-form'
 import { saveRecipe } from '@/app/actions/recipe'
 import { createTag } from '@/app/actions/tag'
 import { Label } from '@/components/atoms/Label'
 import { TextInput } from '@/components/atoms/TextInput'
 import { Select } from '@/components/atoms/select/Select'
-import { TextEditor } from '@/components/molecules/text-editor/TextEditor'
 import { Difficulty, type Category, type Tag } from '@/generated/prisma/browser'
 import type { RecipeForEdit } from '@/lib/data/recipes'
 import {
   recipeSchema,
+  toFormContent,
   type RecipeFormField,
   type RecipeFormValues,
   type SaveRecipeResult,
 } from '../recipeSchema'
 import { useUnsavedChangesWarning } from '../useUnsavedChangesWarning'
+import { IngredientGroupsField } from './content-fields/IngredientGroupsField'
+import { InstructionGroupsField } from './content-fields/InstructionGroupsField'
 import { ImageField } from './ImageField'
 import { ToggleChip } from './ToggleChip'
 
@@ -41,8 +43,8 @@ function getDefaultValues(recipe?: RecipeForEdit): RecipeFormValues {
   return {
     title: recipe?.title ?? '',
     description: recipe?.description ?? '',
-    ingredients: (recipe?.ingredients as RecipeFormValues['ingredients']) ?? null,
-    instruction: (recipe?.instruction as RecipeFormValues['instruction']) ?? null,
+    servings: recipe?.servings?.toString() ?? '',
+    ...toFormContent(recipe ?? { ingredientGroups: [], instructionGroups: [] }),
     difficulty: recipe?.difficulty ?? Difficulty.MEDIUM,
     time: recipe?.time?.toString() ?? '',
     categoryIds: recipe?.categories.map((category) => category.id) ?? [],
@@ -69,16 +71,17 @@ function toggle(ids: number[], id: number) {
 export const RecipeForm = ({ categories, tags: initialTags, recipe }: Props) => {
   const isEdit = !!recipe
 
+  const form = useForm({
+    resolver: zodResolver(recipeSchema),
+    defaultValues: getDefaultValues(recipe),
+  })
   const {
     register,
     control,
     handleSubmit,
     setError,
     formState: { errors, isDirty, isSubmitting },
-  } = useForm({
-    resolver: zodResolver(recipeSchema),
-    defaultValues: getDefaultValues(recipe),
-  })
+  } = form
 
   const [image, setImage] = useState<File | null>(null)
   const [imageError, setImageError] = useState<string>()
@@ -138,208 +141,200 @@ export const RecipeForm = ({ categories, tags: initialTags, recipe }: Props) => 
   }
 
   return (
-    <form onSubmit={handleSubmit(onSubmit)} noValidate className="max-w-3xl space-y-8 pb-24">
-      <Section title="Basics">
-        <TextInput
-          {...register('title')}
-          label="Title"
-          placeholder="e.g. Apple Pie"
-          error={errors.title?.message}
-        />
-
-        <div className="flex flex-col gap-1">
-          <Label name="recipe-description" label="Description (optional)" />
-          <textarea
-            id="recipe-description"
-            {...register('description')}
-            rows={3}
-            placeholder="Anything worth knowing before you start, e.g. the tin size"
-            aria-invalid={errors.description ? 'true' : 'false'}
-            className="border-gray w-full rounded-sm border bg-black/80 px-4 py-2 text-white focus:outline-hidden"
+    <FormProvider {...form}>
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="max-w-3xl space-y-8 pb-24">
+        <Section title="Basics">
+          <TextInput
+            variant="primary"
+            {...register('title')}
+            label="Title"
+            placeholder="e.g. Apple Pie"
+            error={errors.title?.message}
           />
-          {errors.description && (
-            <span role="alert" className="text-sm text-red-300">
-              {errors.description.message}
-            </span>
-          )}
-        </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1">
+            <Label name="recipe-description" label="Description (optional)" />
+            <textarea
+              id="recipe-description"
+              {...register('description')}
+              rows={3}
+              placeholder="Anything worth knowing before you start, e.g. the tin size"
+              aria-invalid={errors.description ? 'true' : 'false'}
+              className="border-gray w-full rounded-sm border bg-black/80 px-4 py-2 text-white focus:outline-hidden"
+            />
+            {errors.description && (
+              <span role="alert" className="text-sm text-red-300">
+                {errors.description.message}
+              </span>
+            )}
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Controller
+              control={control}
+              name="difficulty"
+              render={({ field }) => (
+                <Select
+                  name="difficulty"
+                  label="Difficulty"
+                  items={difficultyOptions}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  allowClear={false}
+                />
+              )}
+            />
+
+            <TextInput
+              variant="primary"
+              {...register('time')}
+              label="Time in minutes (optional)"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="e.g. 45"
+              error={errors.time?.message}
+            />
+
+            <TextInput
+              variant="primary"
+              {...register('servings')}
+              label="Servings"
+              type="number"
+              inputMode="numeric"
+              min={1}
+              placeholder="e.g. 4"
+              error={errors.servings?.message}
+            />
+          </div>
+        </Section>
+
+        <Section title="Ingredients & steps">
+          <IngredientGroupsField />
+          <InstructionGroupsField />
+        </Section>
+
+        <Section title="Categories & tags">
           <Controller
             control={control}
-            name="difficulty"
+            name="categoryIds"
             render={({ field }) => (
-              <Select
-                name="difficulty"
-                label="Difficulty"
-                items={difficultyOptions}
-                value={field.value}
-                onValueChange={field.onChange}
-                allowClear={false}
-              />
+              <div className="space-y-2">
+                <span className="text-sm">Categories</span>
+                {categories.length === 0 ? (
+                  <p className="text-gray-light text-sm">
+                    No categories yet. Add them in the{' '}
+                    <Link href="/admin/categories" className="underline">
+                      Categories tab
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {categories.map((category) => (
+                      <ToggleChip
+                        key={category.id}
+                        label={category.name}
+                        selected={field.value.includes(category.id)}
+                        onToggle={() => field.onChange(toggle(field.value, category.id))}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             )}
           />
 
-          <TextInput
-            {...register('time')}
-            label="Time in minutes (optional)"
-            type="number"
-            inputMode="numeric"
-            min={1}
-            placeholder="e.g. 45"
-            error={errors.time?.message}
-          />
-        </div>
-      </Section>
-
-      <Section title="Ingredients & instruction">
-        <Controller
-          control={control}
-          name="ingredients"
-          render={({ field }) => (
-            <TextEditor
-              name="ingredients"
-              label="Ingredients"
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        />
-
-        <Controller
-          control={control}
-          name="instruction"
-          render={({ field }) => (
-            <TextEditor
-              name="instruction"
-              label="Instruction"
-              value={field.value}
-              onChange={field.onChange}
-            />
-          )}
-        />
-      </Section>
-
-      <Section title="Categories & tags">
-        <Controller
-          control={control}
-          name="categoryIds"
-          render={({ field }) => (
-            <div className="space-y-2">
-              <span className="text-sm">Categories</span>
-              {categories.length === 0 ? (
-                <p className="text-gray-light text-sm">
-                  No categories yet. Add them in the{' '}
-                  <Link href="/admin/categories" className="underline">
-                    Categories tab
-                  </Link>
-                  .
-                </p>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {categories.map((category) => (
+          <Controller
+            control={control}
+            name="tagIds"
+            render={({ field }) => (
+              <div className="space-y-2">
+                <span className="text-sm">Tags</span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {tags.map((tag) => (
                     <ToggleChip
-                      key={category.id}
-                      label={category.name}
-                      selected={field.value.includes(category.id)}
-                      onToggle={() => field.onChange(toggle(field.value, category.id))}
+                      key={tag.id}
+                      label={tag.name}
+                      selected={field.value.includes(tag.id)}
+                      onToggle={() => field.onChange(toggle(field.value, tag.id))}
                     />
                   ))}
-                </div>
-              )}
-            </div>
-          )}
-        />
 
-        <Controller
-          control={control}
-          name="tagIds"
-          render={({ field }) => (
-            <div className="space-y-2">
-              <span className="text-sm">Tags</span>
-              <div className="flex flex-wrap items-center gap-2">
-                {tags.map((tag) => (
-                  <ToggleChip
-                    key={tag.id}
-                    label={tag.name}
-                    selected={field.value.includes(tag.id)}
-                    onToggle={() => field.onChange(toggle(field.value, tag.id))}
-                  />
-                ))}
-
-                <div className="flex items-center gap-1">
-                  <input
-                    value={newTagName}
-                    onChange={(event) => setNewTagName(event.target.value)}
-                    onKeyDown={(event) => {
-                      // Enter adds the tag instead of submitting the recipe
-                      if (event.key === 'Enter') {
-                        event.preventDefault()
-                        handleCreateTag((id) => field.onChange([...field.value, id]))
-                      }
-                    }}
-                    placeholder="New tag"
-                    aria-label="New tag name"
-                    className="border-blue-gray w-28 rounded-full border bg-transparent px-3 py-1 text-sm outline-none focus:border-white"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleCreateTag((id) => field.onChange([...field.value, id]))}
-                    disabled={isCreatingTag || !newTagName.trim()}
-                    aria-label="Add tag"
-                    className="hover:bg-blue-gray cursor-pointer rounded-full p-1 disabled:cursor-not-allowed disabled:opacity-40"
-                  >
-                    <PlusIcon className="h-5 w-5" />
-                  </button>
+                  <div className="flex items-center gap-1">
+                    <input
+                      value={newTagName}
+                      onChange={(event) => setNewTagName(event.target.value)}
+                      onKeyDown={(event) => {
+                        // Enter adds the tag instead of submitting the recipe
+                        if (event.key === 'Enter') {
+                          event.preventDefault()
+                          handleCreateTag((id) => field.onChange([...field.value, id]))
+                        }
+                      }}
+                      placeholder="New tag"
+                      aria-label="New tag name"
+                      className="border-blue-gray w-28 rounded-full border bg-transparent px-3 py-1 text-sm outline-none focus:border-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleCreateTag((id) => field.onChange([...field.value, id]))}
+                      disabled={isCreatingTag || !newTagName.trim()}
+                      aria-label="Add tag"
+                      className="hover:bg-blue-gray cursor-pointer rounded-full p-1 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <PlusIcon className="h-5 w-5" />
+                    </button>
+                  </div>
                 </div>
+                {tagError && (
+                  <p role="alert" className="text-sm text-red-300">
+                    {tagError}
+                  </p>
+                )}
               </div>
-              {tagError && (
-                <p role="alert" className="text-sm text-red-300">
-                  {tagError}
-                </p>
-              )}
-            </div>
-          )}
-        />
-      </Section>
+            )}
+          />
+        </Section>
 
-      <Section title="Image">
-        <ImageField
-          label="Recipe photo"
-          currentUrl={recipe?.imageUrl}
-          file={image}
-          onFileChange={(file) => {
-            setImage(file)
-            setImageError(undefined)
-          }}
-          error={imageError}
-        />
-      </Section>
+        <Section title="Image">
+          <ImageField
+            label="Recipe photo"
+            currentUrl={recipe?.imageUrl}
+            file={image}
+            onFileChange={(file) => {
+              setImage(file)
+              setImageError(undefined)
+            }}
+            error={imageError}
+          />
+        </Section>
 
-      {/* Always reachable, however long the form gets */}
-      <div className="border-blue-gray fixed inset-x-0 bottom-0 z-20 border-t bg-black/95 px-4 py-3">
-        <div className="flex max-w-3xl items-center justify-end gap-3">
-          {formError && (
-            <p role="alert" className="mr-auto text-sm text-red-300">
-              {formError}
-            </p>
-          )}
+        {/* Always reachable, however long the form gets */}
+        <div className="border-blue-gray fixed inset-x-0 bottom-0 z-20 border-t bg-black/95 px-4 py-3">
+          <div className="flex justify-center gap-3">
+            {formError && (
+              <p role="alert" className="mr-auto text-sm text-red-300">
+                {formError}
+              </p>
+            )}
 
-          <Link
-            href="/admin/recipes"
-            className="bg-blue-gray-dark hover:bg-blue-gray rounded-sm px-4 py-2 font-semibold"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            disabled={isSubmitting || saved}
-            className="bg-orange hover:bg-orange-dark text-off-black cursor-pointer rounded-sm px-6 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isSubmitting || saved ? 'Saving…' : isEdit ? 'Save changes' : 'Create recipe'}
-          </button>
+            <Link
+              href="/admin/recipes"
+              className="bg-blue-gray-dark hover:bg-blue-gray rounded-sm px-4 py-2 font-semibold"
+            >
+              Cancel
+            </Link>
+            <button
+              type="submit"
+              disabled={isSubmitting || saved}
+              className="bg-orange hover:bg-orange-dark text-off-black cursor-pointer rounded-sm px-6 py-2 font-semibold disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isSubmitting || saved ? 'Saving…' : isEdit ? 'Save changes' : 'Create recipe'}
+            </button>
+          </div>
         </div>
-      </div>
-    </form>
+      </form>
+    </FormProvider>
   )
 }

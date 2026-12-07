@@ -12,6 +12,7 @@ import {
   RECIPE_IMAGE_MAX_BYTES,
   recipeSchema,
   toFieldErrors,
+  toStoredContent,
   type SaveRecipeResult,
 } from '@/features/admin/recipeSchema'
 
@@ -97,12 +98,15 @@ export async function saveRecipe(
     }
   }
 
+  const { ingredientGroups, instructionGroups } = toStoredContent(values)
+
   const data = {
     title: values.title,
     slug,
     description: values.description || null,
-    ingredients: (values.ingredients as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
-    instruction: (values.instruction as Prisma.InputJsonValue | null) ?? Prisma.DbNull,
+    ingredientGroups,
+    instructionGroups,
+    servings: Number(values.servings),
     difficulty: values.difficulty,
     time: values.time ? Number(values.time) : null,
     ...(imageUrl && { imageUrl }),

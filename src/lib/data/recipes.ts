@@ -2,6 +2,7 @@ import 'server-only'
 
 import { Difficulty, Prisma } from '@/generated/prisma/client'
 import { prismaClient } from '@/lib/prismaClient'
+import { readRecipeContent } from '@/features/recipes/content/schema'
 
 // Only the fields RecipeCard renders; keeps list payloads small and free of Dates
 export const recipeCardSelect = {
@@ -94,13 +95,17 @@ export async function getRecipeSlugs() {
   return prismaClient.recipe.findMany({ select: { slug: true } })
 }
 
+/** A recipe page's data, with the content JSON read into typed groups */
 export async function getRecipeBySlug(slug: string) {
-  return prismaClient.recipe.findUnique({
+  const recipe = await prismaClient.recipe.findUnique({
     where: { slug },
+    omit: { ingredients: true, instruction: true },
     include: {
       tags: true,
     },
   })
+
+  return recipe && { ...recipe, ...readRecipeContent(recipe) }
 }
 
 /** Rows of the admin recipes table, newest first, optionally filtered by title */
@@ -112,6 +117,7 @@ export async function getAdminRecipeRows(search?: string) {
       slug: true,
       title: true,
       imageUrl: true,
+      servings: true,
       categories: { select: { name: true }, orderBy: { name: 'asc' } },
       // Shown in the delete confirmation: these go with the recipe
       _count: { select: { posts: true, postImages: true } },
@@ -122,17 +128,18 @@ export async function getAdminRecipeRows(search?: string) {
 
 export type AdminRecipeRow = Awaited<ReturnType<typeof getAdminRecipeRows>>[number]
 
-/** Everything the edit form needs */
+/** Everything the edit form needs, with the content JSON read into typed groups */
 export async function getRecipeForEdit(id: number) {
-  return prismaClient.recipe.findUnique({
+  const recipe = await prismaClient.recipe.findUnique({
     where: { id },
     select: {
       id: true,
       slug: true,
       title: true,
       description: true,
-      ingredients: true,
-      instruction: true,
+      ingredientGroups: true,
+      instructionGroups: true,
+      servings: true,
       difficulty: true,
       time: true,
       imageUrl: true,
@@ -140,6 +147,8 @@ export async function getRecipeForEdit(id: number) {
       tags: { select: { id: true } },
     },
   })
+
+  return recipe && { ...recipe, ...readRecipeContent(recipe) }
 }
 
 export type RecipeForEdit = NonNullable<Awaited<ReturnType<typeof getRecipeForEdit>>>
