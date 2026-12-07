@@ -19,7 +19,7 @@ export const Dialog = ({ open, onOpenChange, title, description, children }: Pro
         <DialogPrimitive.Overlay className="fixed inset-0 z-40 bg-black/70 backdrop-blur-xs" />
 
         <DialogPrimitive.Content
-          className="fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl bg-white p-6 text-black shadow-lg focus:outline-hidden md:p-8"
+          className="bg-gray-lighter fixed top-1/2 left-1/2 z-50 max-h-[90vh] w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl p-6 text-black shadow-lg focus:outline-hidden md:p-8"
           // Without a description Radix warns unless aria-describedby is explicitly unset
           {...(!description && { 'aria-describedby': undefined })}
         >

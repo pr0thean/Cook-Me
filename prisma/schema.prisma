@@ -8,20 +8,28 @@ datasource db {
 }
 
 model Recipe {
-  id          Int         @id @default(autoincrement())
-  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
-  title       String      @unique
-  slug        String      @unique
-  description String?
-  ingredients Json?       @db.Json
-  instruction Json?       @db.Json
-  time        Int?
-  difficulty  Difficulty  @default(MEDIUM)
-  imageUrl    String?
-  posts       Post[]
-  postImages  PostImage[]
-  categories  Category[]  @relation("CategoryToRecipe")
-  tags        Tag[]       @relation("RecipeToTag")
+  id                Int         @id @default(autoincrement())
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  title             String      @unique
+  slug              String      @unique
+  description       String?
+  /// Old Tiptap content, replaced by `ingredientGroups`. Dropped once the migration is checked.
+  ingredients       Json?       @db.Json
+  /// Old Tiptap content, replaced by `instructionGroups`. Dropped once the migration is checked.
+  instruction       Json?       @db.Json
+  /// `IngredientGroup[]` (src/features/recipes/content/schema.ts)
+  ingredientGroups  Json        @default("[]") @map("ingredient_groups")
+  /// `InstructionGroup[]` (src/features/recipes/content/schema.ts)
+  instructionGroups Json        @default("[]") @map("instruction_groups")
+  /// How many servings the amounts are for; null for migrated recipes until they're edited
+  servings          Int?
+  time              Int?
+  difficulty        Difficulty  @default(MEDIUM)
+  imageUrl          String?
+  posts             Post[]
+  postImages        PostImage[]
+  categories        Category[]  @relation("CategoryToRecipe")
+  tags              Tag[]       @relation("RecipeToTag")
 
   @@map("recipes")
 }

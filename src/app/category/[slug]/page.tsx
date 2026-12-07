@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { getCategoryBySlug } from '@/lib/data/categories'
 import { Hero } from '@/components/molecules/Hero'
 import { RecipesList } from '@/features/recipes/components/RecipesList'
@@ -11,7 +12,7 @@ export default async function CategoryPage({ params }: { params: PageParams }) {
   const category = await getCategoryBySlug(slug)
 
   if (!category) {
-    throw new Error('Category not found')
+    notFound()
   }
 
   const recipes = category?.recipes || []

@@ -1,3 +1,4 @@
+import { notFound } from 'next/navigation'
 import { PageParams } from '@/types/page-params'
 import { Difficulty } from '@/features/recipes/components/difficulty'
 import { Time } from '@/features/recipes/components/time'
@@ -5,8 +6,8 @@ import { Time } from '@/features/recipes/components/time'
 import { CheapTip } from '@/features/guided-tour/components/CheapTip'
 import { getRecipeBySlug, getRecipeSlugs } from '@/lib/data/recipes'
 import Image from 'next/image'
-import { RichTextViewer } from '@/components/molecules/text-editor/RichTextViewer'
-import { Content } from '@tiptap/react'
+import { RecipeContent } from '@/features/recipes/components/RecipeContent'
+import { guessContentLang } from '@/features/recipes/content/format'
 import { PostsSection } from '@/features/posts/components/PostsSection'
 import { countRecipePosts, getRecipePosts } from '@/lib/data/posts'
 
@@ -27,7 +28,7 @@ export default async function RecipePage({ params }: { params: PageParams }) {
   const recipe = await getRecipeBySlug(slug)
 
   if (!recipe) {
-    throw new Error('Recipe not found')
+    notFound()
   }
 
   // The public part of the posts section is cached with the page (nothing viewer-specific here)
@@ -36,7 +37,8 @@ export default async function RecipePage({ params }: { params: PageParams }) {
     getRecipePosts(recipe.id),
   ])
 
-  const { imageUrl, title, difficulty, time, ingredients, instruction, tags, description } = recipe
+  const { imageUrl, title, difficulty, time, tags, description } = recipe
+  const { ingredientGroups, instructionGroups, servings } = recipe
 
   const isCheap = tags?.some((tag) => tag.name === 'Cheap')
 
@@ -81,15 +83,12 @@ export default async function RecipePage({ params }: { params: PageParams }) {
             </p>
           )}
 
-          <div className="space-y-4">
-            <h2 className="text-2xl font-semibold">Ingredients</h2>
-            {ingredients && <RichTextViewer content={ingredients as Content} />}
-          </div>
-
-          <div className="space-y-4">
-            <h2 className="text-2xl font-semibold">Instruction</h2>
-            {instruction && <RichTextViewer content={instruction as Content} />}
-          </div>
+          <RecipeContent
+            ingredientGroups={ingredientGroups}
+            instructionGroups={instructionGroups}
+            servings={servings}
+            lang={guessContentLang(ingredientGroups, instructionGroups)}
+          />
 
           <PostsSection
             recipeId={recipe.id}

@@ -8,6 +8,29 @@ export function getImageUrl(path: string, bucket: Bucket) {
   return `${supabaseUrl}/storage/v1/object/public/${bucket}/${path}`
 }
 
+/** Object path of a public URL from `getImageUrl`/`uploadImage`, or null if it isn't in that bucket */
+export function getPathFromUrl(url: string, bucket: Bucket) {
+  const marker = `/storage/v1/object/public/${bucket}/`
+  const index = url.indexOf(marker)
+
+  return index === -1 ? null : decodeURIComponent(url.slice(index + marker.length))
+}
+
+/**
+ * Deletes the file behind a public URL. Failures are only logged: the row is already updated, and a
+ * stray file is better than failing the whole operation.
+ */
+export async function deleteImageByUrl(url: string | null, bucket: Bucket) {
+  const path = url && getPathFromUrl(url, bucket)
+  if (!path) return
+
+  try {
+    await deleteImage(path, bucket)
+  } catch (error) {
+    console.error(`Failed to delete ${path} from ${bucket}:`, error)
+  }
+}
+
 export async function uploadImage(file: File, sourceId: string, bucket: Bucket) {
   const supabase = adminClient()
 
