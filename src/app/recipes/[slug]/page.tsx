@@ -7,7 +7,6 @@ import { CheapTip } from '@/features/guided-tour/components/CheapTip'
 import { getRecipeBySlug, getRecipeSlugs } from '@/lib/data/recipes'
 import Image from 'next/image'
 import { RecipeContent } from '@/features/recipes/components/RecipeContent'
-import { guessContentLang } from '@/features/recipes/content/format'
 import { PostsSection } from '@/features/posts/components/PostsSection'
 import { countRecipePosts, getRecipePosts } from '@/lib/data/posts'
 
@@ -56,7 +55,7 @@ export default async function RecipePage({ params }: { params: PageParams }) {
 
       {/* Content container */}
       <div className="relative z-10 flex justify-center">
-        <div className="page-content-shadow mt-[300px] mb-8 w-11/12 space-y-6 rounded-xl bg-white p-5 text-black md:space-y-8 md:p-10">
+        <div className="page-content-shadow mt-75 mb-8 w-11/12 space-y-6 rounded-xl bg-white p-5 text-black md:space-y-8 md:p-10">
           <div className="flex justify-between md:mb-6">
             <h1 className="text-3xl font-semibold">{title}</h1>
             {isCheap && <CheapTip />}
@@ -87,7 +86,6 @@ export default async function RecipePage({ params }: { params: PageParams }) {
             ingredientGroups={ingredientGroups}
             instructionGroups={instructionGroups}
             servings={servings}
-            lang={guessContentLang(ingredientGroups, instructionGroups)}
           />
 
           <PostsSection

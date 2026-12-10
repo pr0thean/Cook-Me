@@ -2,6 +2,7 @@ import 'server-only'
 
 import { Difficulty, Prisma } from '@/generated/prisma/client'
 import { prismaClient } from '@/lib/prismaClient'
+import { contentLanguages } from '@/features/recipes/content/localized'
 import { readRecipeContent } from '@/features/recipes/content/schema'
 
 // Only the fields RecipeCard renders; keeps list payloads small and free of Dates
@@ -108,9 +109,12 @@ export async function getRecipeBySlug(slug: string) {
   return recipe && { ...recipe, ...readRecipeContent(recipe) }
 }
 
-/** Rows of the admin recipes table, newest first, optionally filtered by title */
+/**
+ * Rows of the admin recipes table, newest first, optionally filtered by title. `languages` says
+ * which languages the ingredients and steps have text in.
+ */
 export async function getAdminRecipeRows(search?: string) {
-  return prismaClient.recipe.findMany({
+  const recipes = await prismaClient.recipe.findMany({
     where: search ? { title: { contains: search, mode: 'insensitive' } } : undefined,
     select: {
       id: true,
@@ -118,11 +122,21 @@ export async function getAdminRecipeRows(search?: string) {
       title: true,
       imageUrl: true,
       servings: true,
+      ingredientGroups: true,
+      instructionGroups: true,
       categories: { select: { name: true }, orderBy: { name: 'asc' } },
       // Shown in the delete confirmation: these go with the recipe
       _count: { select: { posts: true, postImages: true } },
     },
     orderBy: { createdAt: 'desc' },
+  })
+
+  return recipes.map(({ ingredientGroups, instructionGroups, ...recipe }) => {
+    const content = readRecipeContent({ ingredientGroups, instructionGroups })
+    return {
+      ...recipe,
+      languages: contentLanguages(content.ingredientGroups, content.instructionGroups),
+    }
   })
 }
 

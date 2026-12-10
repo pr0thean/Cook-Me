@@ -3,12 +3,13 @@
 import { ChevronDownIcon, PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { parseIngredientLines } from '@/features/recipes/content/parse'
-import { UNIT_CODES } from '@/features/recipes/content/units'
+import { otherLang } from '@/features/recipes/content/localized'
+import { UNIT_CODES, type ContentLang } from '@/features/recipes/content/units'
 import {
   emptyIngredientGroup,
   emptyIngredientRow,
   isBlankRow,
-  toIngredientRow,
+  pastedIngredientRow,
   type RecipeFormValues,
 } from '../../recipeSchema'
 import {
@@ -20,8 +21,11 @@ import {
   ReorderButtons,
 } from './parts'
 
-/** Ingredient groups editor: titled groups of `[amount] [unit] [name] [note]` rows */
-export function IngredientGroupsField() {
+/**
+ * Ingredient groups editor: titled groups of `[amount] [unit] [name] [note]` rows. Texts are edited
+ * in `lang`; amounts and units are shared by both languages.
+ */
+export function IngredientGroupsField({ lang }: { lang: ContentLang }) {
   const {
     control,
     formState: { errors },
@@ -38,6 +42,7 @@ export function IngredientGroupsField() {
           key={field.id}
           index={index}
           count={fields.length}
+          lang={lang}
           onMove={move}
           onRemove={() => remove(index)}
         />
@@ -52,7 +57,9 @@ export function IngredientGroupsField() {
       <button
         type="button"
         onClick={() =>
-          append(emptyIngredientGroup(), { focusName: `ingredientGroups.${fields.length}.title` })
+          append(emptyIngredientGroup(), {
+            focusName: `ingredientGroups.${fields.length}.title.${lang}`,
+          })
         }
         className="text-gray-light flex cursor-pointer items-center gap-1 text-sm hover:text-white"
       >
@@ -65,12 +72,13 @@ export function IngredientGroupsField() {
 type GroupProps = {
   index: number
   count: number
+  lang: ContentLang
   onMove: (from: number, to: number) => void
   onRemove: () => void
 }
 
 /** One ingredient group with its rows */
-function IngredientGroup({ index, count, onMove, onRemove }: GroupProps) {
+function IngredientGroup({ index, count, lang, onMove, onRemove }: GroupProps) {
   const {
     control,
     register,
@@ -86,11 +94,16 @@ function IngredientGroup({ index, count, onMove, onRemove }: GroupProps) {
   const groupErrors = errors.ingredientGroups?.[index]
   // `useWatch` re-renders only this group on typing, not the whole form
   const group = useWatch({ control, name: `ingredientGroups.${index}` })
-  const hasContent = !!group?.title.trim() || !!group?.items.some((row) => !isBlankRow(row))
+  const hasContent =
+    !!group?.title.en.trim() ||
+    !!group?.title.pl.trim() ||
+    !!group?.items.some((row) => !isBlankRow(row))
+  // The other language's text shows as a placeholder, to translate from or check against
+  const other = otherLang(lang)
 
   /** Adds pasted lines; they replace the group's rows when those are all still empty */
   const addPasted = (text: string) => {
-    const parsed = parseIngredientLines(text).map(toIngredientRow)
+    const parsed = parseIngredientLines(text).map((item) => pastedIngredientRow(item, lang))
     if (!parsed.length) return 0
 
     const current = getValues(itemsName)
@@ -136,16 +149,19 @@ function IngredientGroup({ index, count, onMove, onRemove }: GroupProps) {
       onRemove={onRemove}
       titleInput={
         <input
-          {...register(`ingredientGroups.${index}.title`)}
-          placeholder="Group title (optional), e.g. Dough"
+          key={lang}
+          {...register(`ingredientGroups.${index}.title.${lang}`)}
+          lang={lang}
+          placeholder={group?.title[other] || 'Group title (optional), e.g. Dough'}
           aria-label={`Title of ${groupLabel}`}
+          aria-invalid={groupErrors?.title?.[lang] ? 'true' : 'false'}
           className={fieldClass}
         />
       }
     >
-      {groupErrors?.title && (
+      {groupErrors?.title?.[lang] && (
         <p role="alert" className="text-sm text-red-300">
-          {groupErrors.title.message}
+          {groupErrors.title[lang].message}
         </p>
       )}
 
@@ -153,10 +169,11 @@ function IngredientGroup({ index, count, onMove, onRemove }: GroupProps) {
         {fields.map((field, rowIndex) => {
           const rowErrors = groupErrors?.items?.[rowIndex]
           const rowLabel = `ingredient ${rowIndex + 1}`
+          const row = group?.items[rowIndex]
           const messages = [
             rowErrors?.amount?.message,
-            rowErrors?.name?.message,
-            rowErrors?.note?.message,
+            rowErrors?.name?.[lang]?.message,
+            rowErrors?.note?.[lang]?.message,
           ]
 
           return (
@@ -193,16 +210,21 @@ function IngredientGroup({ index, count, onMove, onRemove }: GroupProps) {
                   />
                 </div>
                 <input
-                  {...register(`${itemsName}.${rowIndex}.name`)}
-                  placeholder="Name, e.g. flour"
+                  key={`name-${lang}`}
+                  {...register(`${itemsName}.${rowIndex}.name.${lang}`)}
+                  lang={lang}
+                  placeholder={row?.name[other] || 'Name, e.g. flour'}
                   aria-label={`Name of ${rowLabel}`}
-                  aria-invalid={rowErrors?.name ? 'true' : 'false'}
+                  aria-invalid={rowErrors?.name?.[lang] ? 'true' : 'false'}
                   className={fieldClass}
                 />
                 <input
-                  {...register(`${itemsName}.${rowIndex}.note`)}
-                  placeholder="Note (optional)"
+                  key={`note-${lang}`}
+                  {...register(`${itemsName}.${rowIndex}.note.${lang}`)}
+                  lang={lang}
+                  placeholder={row?.note[other] || 'Note (optional)'}
                   aria-label={`Note of ${rowLabel}`}
+                  aria-invalid={rowErrors?.note?.[lang] ? 'true' : 'false'}
                   className={`${fieldClass} col-span-2 sm:col-span-1`}
                 />
                 <div className="flex items-center justify-end">
@@ -240,8 +262,12 @@ function IngredientGroup({ index, count, onMove, onRemove }: GroupProps) {
         </button>
 
         <PasteBox
-          hint="one ingredient per line"
-          placeholder={'1,5 kg kwaśnych jabłek, jak Golden Delicious\n2 łyżki cukru\nszczypta soli'}
+          hint={`one ingredient per line, in ${lang === 'pl' ? 'Polish' : 'English'}`}
+          placeholder={
+            lang === 'pl'
+              ? '1,5 kg kwaśnych jabłek, jak Golden Delicious\n2 łyżki cukru\nszczypta soli'
+              : '1.5 kg tart apples, like Golden Delicious\n2 tbsp sugar\na pinch of salt'
+          }
           onAdd={addPasted}
         />
       </div>

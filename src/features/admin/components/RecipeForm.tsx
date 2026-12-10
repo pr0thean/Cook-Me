@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { PlusIcon } from '@heroicons/react/24/outline'
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
-import { Controller, FormProvider, useForm } from 'react-hook-form'
+import { Controller, FormProvider, useForm, type FieldErrors } from 'react-hook-form'
 import { saveRecipe } from '@/app/actions/recipe'
 import { createTag } from '@/app/actions/tag'
 import { Label } from '@/components/atoms/Label'
@@ -12,6 +12,7 @@ import { TextInput } from '@/components/atoms/TextInput'
 import { Select } from '@/components/atoms/select/Select'
 import { Difficulty, type Category, type Tag } from '@/generated/prisma/browser'
 import type { RecipeForEdit } from '@/lib/data/recipes'
+import type { ContentLang } from '@/features/recipes/content/units'
 import {
   recipeSchema,
   toFormContent,
@@ -22,6 +23,7 @@ import {
 import { useUnsavedChangesWarning } from '../useUnsavedChangesWarning'
 import { IngredientGroupsField } from './content-fields/IngredientGroupsField'
 import { InstructionGroupsField } from './content-fields/InstructionGroupsField'
+import { hasEnglishErrors, LanguageBar } from './content-fields/LanguageBar'
 import { ImageField } from './ImageField'
 import { ToggleChip } from './ToggleChip'
 
@@ -62,6 +64,20 @@ function Section({ title, children }: { title: string; children: React.ReactNode
   )
 }
 
+/**
+ * The language to start editing in: Polish when the recipe has Polish but no English yet (migrated
+ * recipes), so it opens on what is there to translate
+ */
+function initialContentLang(values: RecipeFormValues): ContentLang {
+  const texts = [
+    ...values.ingredientGroups.flatMap((group) => group.items.map((row) => row.name)),
+    ...values.instructionGroups.flatMap((group) => group.steps.map((step) => step.text)),
+  ]
+  const hasPolish = texts.some((text) => text.pl.trim())
+  const hasEnglish = texts.some((text) => text.en.trim())
+  return hasPolish && !hasEnglish ? 'pl' : 'en'
+}
+
 /** Toggles `id` in a list of ids */
 function toggle(ids: number[], id: number) {
   return ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id]
@@ -71,9 +87,10 @@ function toggle(ids: number[], id: number) {
 export const RecipeForm = ({ categories, tags: initialTags, recipe }: Props) => {
   const isEdit = !!recipe
 
+  const [defaultValues] = useState(() => getDefaultValues(recipe))
   const form = useForm({
     resolver: zodResolver(recipeSchema),
-    defaultValues: getDefaultValues(recipe),
+    defaultValues,
   })
   const {
     register,
@@ -87,6 +104,8 @@ export const RecipeForm = ({ categories, tags: initialTags, recipe }: Props) => 
   const [imageError, setImageError] = useState<string>()
   const [formError, setFormError] = useState<string>()
   const [saved, setSaved] = useState(false)
+  // Which language the ingredient and step texts are edited in; amounts and units are shared
+  const [contentLang, setContentLang] = useState(() => initialContentLang(defaultValues))
 
   const [tags, setTags] = useState(initialTags)
   const [newTagName, setNewTagName] = useState('')
@@ -121,6 +140,16 @@ export const RecipeForm = ({ categories, tags: initialTags, recipe }: Props) => 
     if (result.error) setFormError(result.error)
   }
 
+  /** Missing English is easy to miss while editing Polish: show the English fields */
+  const onInvalid = (invalid: FieldErrors<RecipeFormValues>) => {
+    if (
+      hasEnglishErrors(invalid.ingredientGroups as FieldErrors) ||
+      hasEnglishErrors(invalid.instructionGroups as FieldErrors)
+    ) {
+      setContentLang('en')
+    }
+  }
+
   const handleCreateTag = (onCreated: (tagId: number) => void) => {
     const name = newTagName.trim()
     if (!name) return
@@ -142,7 +171,11 @@ export const RecipeForm = ({ categories, tags: initialTags, recipe }: Props) => 
 
   return (
     <FormProvider {...form}>
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="max-w-3xl space-y-8 pb-24">
+      <form
+        onSubmit={handleSubmit(onSubmit, onInvalid)}
+        noValidate
+        className="max-w-3xl space-y-8 pb-24"
+      >
         <Section title="Basics">
           <TextInput
             variant="primary"
@@ -210,8 +243,9 @@ export const RecipeForm = ({ categories, tags: initialTags, recipe }: Props) => 
         </Section>
 
         <Section title="Ingredients & steps">
-          <IngredientGroupsField />
-          <InstructionGroupsField />
+          <LanguageBar lang={contentLang} onLangChange={setContentLang} />
+          <IngredientGroupsField lang={contentLang} />
+          <InstructionGroupsField lang={contentLang} />
         </Section>
 
         <Section title="Categories & tags">
