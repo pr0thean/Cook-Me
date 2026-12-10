@@ -5,28 +5,35 @@ import clsx from 'clsx'
 import { useState } from 'react'
 import { useWakeLock } from '@/hooks/useWakeLock'
 import { formatQuantity } from '../content/format'
+import { CONTENT_LANGS, contentLanguages, LANG_NAMES, pickText } from '../content/localized'
 import type { IngredientGroup, InstructionGroup } from '../content/schema'
 import type { ContentLang } from '../content/units'
+import { useContentLang } from '../useContentLang'
 
 type Props = {
   ingredientGroups: IngredientGroup[]
   instructionGroups: InstructionGroup[]
   /** What the amounts are for; no servings stepper when null */
   servings: number | null
-  /** Language of the content, for unit labels and number format */
-  lang: ContentLang
 }
 
 /**
  * The cooking part of a recipe page: ingredients scaled to the chosen servings, numbered steps, both
- * with checkboxes that cross a line out. Nothing here is saved; a reload starts fresh. Keeps the
- * screen on while open.
+ * with checkboxes that cross a line out, in English or Polish (a toggle, remembered). Only the
+ * language choice is saved; a reload starts the rest fresh. Keeps the screen on while open.
  */
-export function RecipeContent({ ingredientGroups, instructionGroups, servings, lang }: Props) {
+export function RecipeContent({ ingredientGroups, instructionGroups, servings }: Props) {
   const [chosenServings, setChosenServings] = useState(servings)
   const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set())
+  const [chosenLang, setChosenLang] = useContentLang()
 
   useWakeLock()
+
+  // A recipe in one language only (e.g. migrated Polish ones) is shown in it, without the toggle.
+  // A text missing in the chosen language falls back to the other one (see `pickText`).
+  const languages = contentLanguages(ingredientGroups, instructionGroups)
+  const isBilingual = languages.en && languages.pl
+  const lang: ContentLang = isBilingual ? chosenLang : languages.pl ? 'pl' : 'en'
 
   const factor = servings && chosenServings ? chosenServings / servings : 1
 
@@ -40,6 +47,8 @@ export function RecipeContent({ ingredientGroups, instructionGroups, servings, l
 
   return (
     <div lang={lang} className="space-y-6 md:space-y-8">
+      {isBilingual && <LanguageToggle value={lang} onChange={setChosenLang} />}
+
       {ingredientGroups.length > 0 && (
         <section className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -57,7 +66,9 @@ export function RecipeContent({ ingredientGroups, instructionGroups, servings, l
 
           {ingredientGroups.map((group, groupIndex) => (
             <div key={groupIndex} className="space-y-2">
-              {group.title && <h3 className="text-lg font-semibold">{group.title}</h3>}
+              {group.title && (
+                <h3 className="text-lg font-semibold">{pickText(group.title, lang)}</h3>
+              )}
               <ul className="space-y-1">
                 {group.items.map((item, itemIndex) => {
                   const key = `i-${groupIndex}-${itemIndex}`
@@ -71,8 +82,10 @@ export function RecipeContent({ ingredientGroups, instructionGroups, servings, l
                     <li key={key}>
                       <CheckableRow id={key} done={ticked.has(key)} onToggle={() => toggle(key)}>
                         {quantity && <span className="font-semibold">{quantity} </span>}
-                        {item.name}
-                        {item.note && <span className="text-gray">, {item.note}</span>}
+                        {pickText(item.name, lang)}
+                        {item.note && (
+                          <span className="text-gray">, {pickText(item.note, lang)}</span>
+                        )}
                       </CheckableRow>
                     </li>
                   )
@@ -91,7 +104,9 @@ export function RecipeContent({ ingredientGroups, instructionGroups, servings, l
 
           {instructionGroups.map((group, groupIndex) => (
             <div key={groupIndex} className="space-y-2">
-              {group.title && <h3 className="text-lg font-semibold">{group.title}</h3>}
+              {group.title && (
+                <h3 className="text-lg font-semibold">{pickText(group.title, lang)}</h3>
+              )}
               <ol className="space-y-2">
                 {group.steps.map((step, stepIndex) => {
                   const key = `s-${groupIndex}-${stepIndex}`
@@ -108,7 +123,7 @@ export function RecipeContent({ ingredientGroups, instructionGroups, servings, l
                           </span>
                         }
                       >
-                        <span className="whitespace-pre-line">{step}</span>
+                        <span className="whitespace-pre-line">{pickText(step, lang)}</span>
                       </CheckableRow>
                     </li>
                   )
@@ -118,6 +133,37 @@ export function RecipeContent({ ingredientGroups, instructionGroups, servings, l
           ))}
         </section>
       )}
+    </div>
+  )
+}
+
+/** EN / PL switch for the recipe's ingredients and steps */
+function LanguageToggle({
+  value,
+  onChange,
+}: {
+  value: ContentLang
+  onChange: (lang: ContentLang) => void
+}) {
+  return (
+    <div className="flex justify-end">
+      <div role="group" aria-label="Recipe language" className="flex" lang="en">
+        {CONTENT_LANGS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onChange(option)}
+            aria-pressed={value === option}
+            title={LANG_NAMES[option]}
+            className={clsx(
+              'border-gray-light cursor-pointer border px-3 py-1 text-sm font-semibold first:rounded-l-full last:rounded-r-full',
+              value === option ? 'bg-orange border-orange text-off-black' : 'hover:bg-gray-lighter'
+            )}
+          >
+            {option.toUpperCase()}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

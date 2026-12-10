@@ -11,11 +11,12 @@
  */
 import 'dotenv/config'
 import pg from 'pg'
-import { formatQuantity, guessContentLang } from '../../src/features/recipes/content/format'
+import { formatQuantity } from '../../src/features/recipes/content/format'
 import {
-  ingredientGroupsSchema,
-  instructionGroupsSchema,
-} from '../../src/features/recipes/content/schema'
+  guessContentLang,
+  legacyIngredientGroupsSchema as ingredientGroupsSchema,
+  legacyInstructionGroupsSchema as instructionGroupsSchema,
+} from '../../src/features/recipes/content/legacy'
 import { convertIngredients, convertInstructions } from './tiptap-to-groups'
 
 type Row = {

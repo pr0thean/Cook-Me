@@ -76,6 +76,17 @@ export default async function AdminRecipesPage({ searchParams }: { searchParams:
                   : 'No servings'}
               </div>
 
+              <div
+                className={`w-16 shrink-0 text-right text-sm ${recipe.languages.en ? 'text-gray-light' : 'text-yellow'}`}
+                title={
+                  recipe.languages.en
+                    ? undefined
+                    : 'Migrated recipe: translate it to English when editing'
+                }
+              >
+                {recipe.languages.en ? (recipe.languages.pl ? 'PL ✓' : '') : 'No EN'}
+              </div>
+
               <div className="flex shrink-0 items-center gap-1">
                 <Link
                   href={`/admin/recipes/${recipe.id}/edit`}

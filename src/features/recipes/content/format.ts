@@ -1,4 +1,3 @@
-import type { IngredientGroup, InstructionGroup } from './schema'
 import { isWordUnit, unitLabel, type ContentLang, type UnitCode } from './units'
 
 const amountFormats: Record<ContentLang, Intl.NumberFormat> = {
@@ -39,25 +38,4 @@ export function formatQuantity(
   const of = lang === 'en' && unit && isWordUnit(unit) ? 'of' : undefined
 
   return [...parts, of].filter(Boolean).join(' ')
-}
-
-const POLISH_LETTERS = /[ąćęłńóśźż]/i
-
-/**
- * Which language the content is written in, judged by Polish letters. Unit labels follow it, so a
- * Polish recipe says "2 łyżki" and an English one "2 tbsp".
- */
-export function guessContentLang(
-  ingredientGroups: IngredientGroup[],
-  instructionGroups: InstructionGroup[]
-): ContentLang {
-  const texts = [
-    ...ingredientGroups.flatMap((group) => [
-      group.title,
-      ...group.items.flatMap((item) => [item.name, item.note]),
-    ]),
-    ...instructionGroups.flatMap((group) => [group.title, ...group.steps]),
-  ]
-
-  return texts.some((text) => text && POLISH_LETTERS.test(text)) ? 'pl' : 'en'
 }

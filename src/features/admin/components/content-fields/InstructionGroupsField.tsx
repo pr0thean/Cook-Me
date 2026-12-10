@@ -3,7 +3,15 @@
 import { PlusIcon, TrashIcon } from '@heroicons/react/24/outline'
 import { useFieldArray, useFormContext, useWatch } from 'react-hook-form'
 import { parseSteps } from '@/features/recipes/content/parse'
-import { emptyInstructionGroup, type RecipeFormValues } from '../../recipeSchema'
+import { otherLang } from '@/features/recipes/content/localized'
+import type { ContentLang } from '@/features/recipes/content/units'
+import {
+  emptyInstructionGroup,
+  emptyStep,
+  isBlankStep,
+  pastedStep,
+  type RecipeFormValues,
+} from '../../recipeSchema'
 import {
   arrayErrorMessage,
   fieldClass,
@@ -13,8 +21,8 @@ import {
   ReorderButtons,
 } from './parts'
 
-/** Instruction groups editor: titled groups of numbered plain-text steps */
-export function InstructionGroupsField() {
+/** Instruction groups editor: titled groups of numbered plain-text steps, edited in `lang` */
+export function InstructionGroupsField({ lang }: { lang: ContentLang }) {
   const {
     control,
     formState: { errors },
@@ -31,6 +39,7 @@ export function InstructionGroupsField() {
           key={field.id}
           index={index}
           count={fields.length}
+          lang={lang}
           onMove={move}
           onRemove={() => remove(index)}
         />
@@ -45,7 +54,9 @@ export function InstructionGroupsField() {
       <button
         type="button"
         onClick={() =>
-          append(emptyInstructionGroup(), { focusName: `instructionGroups.${fields.length}.title` })
+          append(emptyInstructionGroup(), {
+            focusName: `instructionGroups.${fields.length}.title.${lang}`,
+          })
         }
         className="text-gray-light flex cursor-pointer items-center gap-1 text-sm hover:text-white"
       >
@@ -58,12 +69,13 @@ export function InstructionGroupsField() {
 type GroupProps = {
   index: number
   count: number
+  lang: ContentLang
   onMove: (from: number, to: number) => void
   onRemove: () => void
 }
 
 /** One instruction group with its steps */
-function InstructionGroup({ index, count, onMove, onRemove }: GroupProps) {
+function InstructionGroup({ index, count, lang, onMove, onRemove }: GroupProps) {
   const {
     control,
     register,
@@ -79,14 +91,19 @@ function InstructionGroup({ index, count, onMove, onRemove }: GroupProps) {
   const groupErrors = errors.instructionGroups?.[index]
   // `useWatch` re-renders only this group on typing, not the whole form
   const group = useWatch({ control, name: `instructionGroups.${index}` })
-  const hasContent = !!group?.title.trim() || !!group?.steps.some((step) => step.text.trim())
+  const hasContent =
+    !!group?.title.en.trim() ||
+    !!group?.title.pl.trim() ||
+    !!group?.steps.some((step) => !isBlankStep(step))
+  // The other language's text shows as a placeholder, to translate from or check against
+  const other = otherLang(lang)
 
   /** Adds pasted paragraphs; they replace the group's steps when those are all still empty */
   const addPasted = (text: string) => {
-    const steps = parseSteps(text).map((step) => ({ text: step }))
+    const steps = parseSteps(text).map((step) => pastedStep(step, lang))
     if (!steps.length) return 0
 
-    if (getValues(stepsName).every((step) => !step.text.trim())) replace(steps)
+    if (getValues(stepsName).every(isBlankStep)) replace(steps)
     else append(steps, { shouldFocus: false })
 
     return steps.length
@@ -105,22 +122,25 @@ function InstructionGroup({ index, count, onMove, onRemove }: GroupProps) {
       onRemove={onRemove}
       titleInput={
         <input
-          {...register(`instructionGroups.${index}.title`)}
-          placeholder="Group title (optional), e.g. Filling"
+          key={lang}
+          {...register(`instructionGroups.${index}.title.${lang}`)}
+          lang={lang}
+          placeholder={group?.title[other] || 'Group title (optional), e.g. Filling'}
           aria-label={`Title of ${groupLabel}`}
+          aria-invalid={groupErrors?.title?.[lang] ? 'true' : 'false'}
           className={fieldClass}
         />
       }
     >
-      {groupErrors?.title && (
+      {groupErrors?.title?.[lang] && (
         <p role="alert" className="text-sm text-red-300">
-          {groupErrors.title.message}
+          {groupErrors.title[lang].message}
         </p>
       )}
 
       <ol className="space-y-2">
         {fields.map((field, stepIndex) => {
-          const stepError = groupErrors?.steps?.[stepIndex]?.text?.message
+          const stepError = groupErrors?.steps?.[stepIndex]?.text?.[lang]?.message
           const stepLabel = `step ${stepIndex + 1}`
 
           return (
@@ -130,9 +150,11 @@ function InstructionGroup({ index, count, onMove, onRemove }: GroupProps) {
                   {stepIndex + 1}.
                 </span>
                 <textarea
-                  {...register(`${stepsName}.${stepIndex}.text`)}
+                  key={lang}
+                  {...register(`${stepsName}.${stepIndex}.text.${lang}`)}
+                  lang={lang}
                   rows={2}
-                  placeholder="Describe the step"
+                  placeholder={group?.steps[stepIndex]?.text[other] || 'Describe the step'}
                   aria-label={`Text of ${stepLabel}`}
                   aria-invalid={stepError ? 'true' : 'false'}
                   onKeyDown={(event) => {
@@ -141,11 +163,9 @@ function InstructionGroup({ index, count, onMove, onRemove }: GroupProps) {
                       return
                     }
                     event.preventDefault()
-                    insert(
-                      stepIndex + 1,
-                      { text: '' },
-                      { focusName: `${stepsName}.${stepIndex + 1}.text` }
-                    )
+                    insert(stepIndex + 1, emptyStep(), {
+                      focusName: `${stepsName}.${stepIndex + 1}.text.${lang}`,
+                    })
                   }}
                   className={`${fieldClass} field-sizing-content min-h-16`}
                 />
@@ -175,15 +195,21 @@ function InstructionGroup({ index, count, onMove, onRemove }: GroupProps) {
       <div className="flex flex-wrap items-center gap-4">
         <button
           type="button"
-          onClick={() => append({ text: '' }, { focusName: `${stepsName}.${fields.length}.text` })}
+          onClick={() =>
+            append(emptyStep(), { focusName: `${stepsName}.${fields.length}.text.${lang}` })
+          }
           className="text-gray-light flex cursor-pointer items-center gap-1 text-sm hover:text-white"
         >
           <PlusIcon className="h-4 w-4" aria-hidden /> Add step
         </button>
 
         <PasteBox
-          hint="one step per paragraph (or per line when there are no blank lines)"
-          placeholder={'Wymieszaj mąkę z cukrem.\n\nDodaj masło i zagnieć ciasto.'}
+          hint={`one step per paragraph (or per line when there are no blank lines), in ${lang === 'pl' ? 'Polish' : 'English'}`}
+          placeholder={
+            lang === 'pl'
+              ? 'Wymieszaj mąkę z cukrem.\n\nDodaj masło i zagnieć ciasto.'
+              : 'Mix the flour with the sugar.\n\nAdd the butter and knead the dough.'
+          }
           onAdd={addPasted}
         />
       </div>

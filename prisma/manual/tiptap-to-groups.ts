@@ -7,7 +7,10 @@ import {
   parseIngredientLine,
   STEP_LABEL_PATTERN,
 } from '../../src/features/recipes/content/parse'
-import type { IngredientGroup, InstructionGroup } from '../../src/features/recipes/content/schema'
+import type {
+  LegacyIngredientGroup as IngredientGroup,
+  LegacyInstructionGroup as InstructionGroup,
+} from '../../src/features/recipes/content/legacy'
 
 /** The part of a Tiptap/ProseMirror JSON node this conversion reads */
 export type TiptapNode = {
